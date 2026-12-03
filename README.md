@@ -40,5 +40,23 @@ entities:
    - sensor.gouda_heren_1
    - sensor.gouda_dames_1
 ```
-
+## New in 2.0
+- **Visual editor**: pick the title and team sensors in the UI, no YAML needed anymore (YAML still works).
+- **Visibility tab**: because the card now has a visual editor, Home Assistant shows the *Visibility* tab, so you can show/hide the card based on conditions (e.g. only on match days, only for certain users, only on mobile).
+- **Layout tab / sections view**: the card supports resizing in the sections dashboard.
+- **Live preview** in the card picker.
+- New option `hide_title: true` to hide the title (`title: ''` still works too).
+- The card only redraws when one of its own sensors changes (no more flickering logos).
+- Requires Home Assistant 2024.11 or newer.
+Example with a visibility condition (only show the card when a match is planned):
+```yaml
+type: custom:hockeynl-card
+title: Gouda
+entities:
+  - sensor.gouda_heren_1
+visibility:
+  - condition: state
+    entity: sensor.gouda_heren_1
+    state: "OK"
+```
 Enjoy the card!
