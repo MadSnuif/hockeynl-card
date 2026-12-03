@@ -1,172 +1,239 @@
+const CARD_VERSION = "2.0.0";
+const DEFAULT_TITLE = "Hockey wedstrijden";
+const TRACKER_PLATFORM = "hockey_team_tracker";
+
+const STYLES = `
+  .team-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--divider-color, #6e6e6e);
+    border-radius: var(--ha-card-border-radius, 12px);
+    padding: 4px 2px;
+    margin: 4px;
+  }
+  .team {
+    text-align: center;
+    width: 100%;
+  }
+  .team-logo {
+    height: 50px;
+    margin-bottom: 5px;
+  }
+  .team-name {
+    font-size: 14px;
+  }
+  .match-data {
+    width: 100%;
+  }
+  .match-city {
+    margin: 0 10px;
+    text-align: center;
+  }
+  .match-field {
+    font-weight: bold;
+    margin: 0 10px;
+    text-align: center;
+  }
+  .match-date,
+  .match-time {
+    text-align: center;
+  }
+  .hint {
+    color: var(--secondary-text-color);
+    text-align: center;
+    padding: 8px;
+  }
+`;
+
+// Voorkomt dat tekst uit sensoren als HTML wordt uitgevoerd.
+const esc = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// "HC Gouda Heren 1" -> { club: "HC Gouda Heren", team: "1" }
+const splitTeam = (name = "") => {
+  const parts = name.split(" ");
+  const team = parts.pop();
+  return { club: parts.join(" "), team };
+};
+
+// "Straat 12\n1234 AB Plaats" -> "Plaats"
+const cityFromAddress = (address = "") => {
+  const line2 = address.split("\n")[1];
+  if (!line2) return "";
+  const parts = line2.trim().split(" ");
+  parts.shift(); // postcode cijfers
+  if (parts.length && /^[A-Z]{2}$/.test(parts[0])) parts.shift(); // postcode letters
+  return parts.join(" ");
+};
+
 class HockeyNLCard extends HTMLElement {
-  // Whenever the state changes, a new hass object is set. Use this to
-  // update your content.
-  set hass(hass) {
-    // Initialize the content if it's not there yet.
-    const config = this.config;
-    const entityIdArray = config.entities; // Array of strings "sensor.sensor1", "sensor.sensor2"
-    if (!this.content) {
-      const title = this.title; // Card title
-      this.innerHTML = `
-        <ha-card header="${title}">
-          <div class="card-content"></div>
-        </ha-card>
-      `;
-      this.content = this.querySelector("div");
-    }
-
-    this.content.innerHTML = `
-      <style>
-        .team-container {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          border-style: solid;
-          border-width: 1px; /*var(--ha-card-border-width,1px); */
-          border-radius: 12px; /* var(--ha-card-border-radius,12px);*/
-          padding: 4px 2px;
-
-          border-color: #6e6e6e;  /*var(--divider-color,#e0e0e0);*/
-          margin: 4px; /* seperation between the entities */
-        }
-
-        .team {
-          text-align: center;
-          width: 100%;
-        }
-
-        .team-logo {
-          height: 50px;
-          margin-bottom: 5px; /* Adjust as needed for spacing between image and name */
-        }
-
-        .team-name {
-          font-size: 14px;
-        }
-
-        .match-data {
-          width: 100%;
-        }
-
-        .match-city {
-          font-weight: normal;
-          margin: 0 10px;
-          text-align: center;
-        }
-        .match-field {
-          font-weight: bold;
-          margin: 0 10px;
-          text-align: center;
-        }
-        .match-date {
-          text-align: center;
-        }
-        .match-time {
-          text-align: center;
-        }
-    </style>
-    `;
-    entityIdArray.forEach((entityId) => {
-      const curState = hass.states[entityId];
-    
-      // === NIEUWE CHECK ===
-      if (!curState) {
-        this.content.innerHTML += `
-          <div class="team-container">
-            <div class="team">
-              <div class="team-name">Entiteit '${entityId}' nu niet aanwezig</div>
-            </div>
-          </div>
-        `;
-        return; // Stop voor deze entiteit
-      }
-      // === Geen wedstrijd gepland (alleen friendly_name/team aanwezig) ===
-      if (!curState.attributes.home || !curState.attributes.away) {
-        this.content.innerHTML += `
-          <div class="team-container">
-            <div class="team">
-              <div class="team-name">${curState.attributes.friendly_name}</div>
-              <div class="match-city">Geen wedstrijd gepland</div>
-            </div>
-          </div>
-        `;
-        return;
-      }
-      // =====================
-    
-      const date = new Date(curState.attributes.date);
-      const formattedDate = `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getFullYear()).padStart(2, "0")}`;
-      const formattedTime = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-    
-      const homeTeamClubParts = curState.attributes.home.name.split(" ");
-      const homeTeamName = homeTeamClubParts.pop();
-      const homeTeamClub = homeTeamClubParts.join(" ");
-    
-      const awayTeamClubParts = curState.attributes.away.name.split(" ");
-      const awayTeamName = awayTeamClubParts.pop();
-      const awayTeamClub = awayTeamClubParts.join(" ");
-    
-      const address = curState.attributes.location.facility.address;
-      const [line1, line2] = address.split("\n");
-    
-      const parts1 = line1.trim().split(" ");
-      const huisnr = parts1.pop();
-      const straat = parts1.join(" ");
-    
-      const parts2 = line2.trim().split(" ");
-      const postcode = parts2.shift();
-      const plaats = parts2.join(" ");
-    
-      this.content.innerHTML += `
-        <div class="team-container">
-          <div class="team">
-            <img src="${curState.attributes.home.logo}" class="team-logo" alt="Home Team Logo">
-            <div class="team-name">${homeTeamClub}</div>
-            <div class="team-name">${homeTeamName}</div>
-          </div>
-          <div class="match-data">
-            <div class="match-city">${plaats}</div>
-            <div class="match-date">${formattedDate}</div>
-            <div class="match-time">${formattedTime}</div>
-            <div class="match-field">${curState.attributes.location.field.name}</div>
-          </div>
-          <div class="team">
-            <img src="${curState.attributes.away.logo}" class="team-logo" alt="Away Team Logo">
-            <div class="team-name">${awayTeamClub}</div>
-            <div class="team-name">${awayTeamName}</div>
-          </div>
-        </div>
-      `;
-    });
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._lastStates = null;
   }
 
-  // The user supplied configuration. Throw an exception and Home Assistant
-  // will render an error card.
+  // ---------- Visuele editor (zorgt voor tabbladen Zichtbaarheid/Indeling) ----------
+
+  static getConfigForm() {
+    return {
+      schema: [
+        { name: "title", selector: { text: {} } },
+        { name: "hide_title", selector: { boolean: {} } },
+        {
+          name: "entities",
+          required: true,
+          selector: { entity: { multiple: true, filter: { domain: "sensor" } } },
+        },
+      ],
+      computeLabel: (schema) =>
+        ({
+          title: "Titel",
+          hide_title: "Titel verbergen",
+          entities: "Teams (sensoren)",
+        })[schema.name],
+      computeHelper: (schema) =>
+        ({
+          title: `Leeg laten voor "${DEFAULT_TITLE}"`,
+          entities: "Sensoren van de Hockey Team Tracker integratie",
+        })[schema.name],
+    };
+  }
+
+  static getStubConfig(hass) {
+    const entities = Object.keys(hass.states)
+      .filter((id) => hass.entities?.[id]?.platform === TRACKER_PLATFORM)
+      .slice(0, 2);
+    return { entities };
+  }
+
+  // ---------- Configuratie ----------
+
   setConfig(config) {
-    if (
-      !config.entities ||
-      !Array.isArray(config.entities) ||
-      config.entities.length === 0
-    ) {
-      throw new Error("You need to define an array of entities");
+    if (config.entities !== undefined && !Array.isArray(config.entities)) {
+      throw new Error("'entities' moet een lijst met sensoren zijn");
     }
-    this.title = config.title ?? "Hockey wedstrijden";
-
-    this.config = config;
+    this._config = { ...config, entities: config.entities ?? [] };
+    this._lastStates = null; // forceer opnieuw tekenen
+    this._render();
   }
 
-  // The height of your card. Home Assistant uses this to automatically
-  // distribute all cards over the available columns.
+  set hass(hass) {
+    this._hass = hass;
+    // Alleen opnieuw tekenen als een van onze sensoren veranderd is,
+    // anders knippert de kaart (en laden de logo's) bij elke state-wijziging in HA.
+    const states = this._config.entities.map((id) => hass.states[id]);
+    const changed =
+      !this._lastStates ||
+      states.length !== this._lastStates.length ||
+      states.some((s, i) => s !== this._lastStates[i]);
+    if (!changed) return;
+    this._lastStates = states;
+    this._render();
+  }
+
+  // Hoogte in het masonry-dashboard (1 eenheid = 50px)
   getCardSize() {
-    return 3;
+    return 1 + this._config.entities.length * 2;
+  }
+
+  // Grootte in het sections-dashboard (12 kolommen breed grid)
+  getGridOptions() {
+    return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+
+  // ---------- Weergave ----------
+
+  _render() {
+    if (!this._config || !this._hass) return;
+
+    const { title, hide_title, entities } = this._config;
+    // title: '' blijft werken zoals in 1.02 (titel weg)
+    const header = hide_title || title === "" ? "" : title ?? DEFAULT_TITLE;
+
+    const body = entities.length
+      ? entities.map((id) => this._renderEntity(id)).join("")
+      : `<div class="hint">Kies een of meer teams in de kaartinstellingen.</div>`;
+
+    this.shadowRoot.innerHTML = `
+      <style>${STYLES}</style>
+      <ha-card ${header ? `header="${esc(header)}"` : ""}>
+        <div class="card-content">${body}</div>
+      </ha-card>
+    `;
+  }
+
+  _renderEntity(entityId) {
+    const stateObj = this._hass.states[entityId];
+
+    if (!stateObj) {
+      return `
+        <div class="team-container"><div class="team">
+          <div class="team-name">Entiteit '${esc(entityId)}' nu niet aanwezig</div>
+        </div></div>`;
+    }
+
+    const a = stateObj.attributes;
+    if (!a.home || !a.away) {
+      return `
+        <div class="team-container"><div class="team">
+          <div class="team-name">${esc(a.friendly_name)}</div>
+          <div class="match-city">Geen wedstrijd gepland</div>
+        </div></div>`;
+    }
+
+    const date = new Date(a.date);
+    const formattedDate = `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;
+    const formattedTime = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+    const home = splitTeam(a.home.name);
+    const away = splitTeam(a.away.name);
+    const city = cityFromAddress(a.location?.facility?.address);
+    const field = a.location?.field?.name ?? "";
+
+    return `
+      <div class="team-container">
+        <div class="team">
+          <img src="${esc(a.home.logo)}" class="team-logo" alt="Logo thuisteam">
+          <div class="team-name">${esc(home.club)}</div>
+          <div class="team-name">${esc(home.team)}</div>
+        </div>
+        <div class="match-data">
+          <div class="match-city">${esc(city)}</div>
+          <div class="match-date">${formattedDate}</div>
+          <div class="match-time">${formattedTime}</div>
+          <div class="match-field">${esc(field)}</div>
+        </div>
+        <div class="team">
+          <img src="${esc(a.away.logo)}" class="team-logo" alt="Logo uitteam">
+          <div class="team-name">${esc(away.club)}</div>
+          <div class="team-name">${esc(away.team)}</div>
+        </div>
+      </div>`;
   }
 }
 
 customElements.define("hockeynl-card", HockeyNLCard);
+
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "hockeynl-card",
   name: "HockeyNL Card",
   description:
     "Card to display field hockey matches of HockeyWeerelt (Dutch Hockey league)",
+  preview: true,
+  documentationURL: "https://github.com/MadSnuif/hockeynl-card",
 });
+
+console.info(
+  `%c HOCKEYNL-CARD %c v${CARD_VERSION} `,
+  "color: white; background: #0a7d3b; font-weight: 700;",
+  "color: #0a7d3b; background: white; font-weight: 700;"
+);
