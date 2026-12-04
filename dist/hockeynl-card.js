@@ -1,4 +1,4 @@
-const CARD_VERSION = "2.0.0";
+const CARD_VERSION = "2.1.0";
 const DEFAULT_TITLE = "Hockey wedstrijden";
 const TRACKER_PLATFORM = "hockey_team_tracker";
 
@@ -34,6 +34,12 @@ const STYLES = `
     font-weight: bold;
     margin: 0 10px;
     text-align: center;
+  }
+  .match-address {
+    margin: 0 10px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--secondary-text-color);
   }
   .match-date,
   .match-time {
@@ -72,6 +78,21 @@ const cityFromAddress = (address = "") => {
   if (parts.length && /^[A-Z]{2}$/.test(parts[0])) parts.shift(); // postcode letters
   return parts.join(" ");
 };
+
+// "Calslaan 101\n2804RT Gouda" -> "Calslaan 101"
+const streetFromAddress = (address = "") => address.split("\n")[0].trim();
+
+// "Mammoet (Gouda), Sportcentrum De" -> "Sportcentrum De Mammoet"
+const prettyFacility = (name = "") => {
+  const m = name.match(/^(.*?)\s*\((.*?)\),\s*(.+)$/);
+  return m ? `${m[3]} ${m[1]}` : name;
+};
+
+// Zaalhockey herkennen aan de competitie of het hockeytype
+const isIndoor = (a) =>
+  a.competition_period === "Zaal" ||
+  a.home?.hockey_type === "ZA" ||
+  /-ZA-/.test(a.competition_sport_type ?? "");
 
 class HockeyNLCard extends HTMLElement {
   constructor() {
@@ -197,6 +218,14 @@ class HockeyNLCard extends HTMLElement {
     const away = splitTeam(a.away.name);
     const city = cityFromAddress(a.location?.facility?.address);
     const field = a.location?.field?.name ?? "";
+    const facility = a.location?.facility ?? {};
+
+    // Zaal (of geen veld bekend): sporthal + straat tonen i.p.v. het veld
+    const place =
+      isIndoor(a) || !field
+        ? `<div class="match-field">${esc(prettyFacility(facility.name))}</div>
+           <div class="match-address">${esc(streetFromAddress(facility.address))}</div>`
+        : `<div class="match-field">${esc(field)}</div>`;
 
     return `
       <div class="team-container">
@@ -209,7 +238,7 @@ class HockeyNLCard extends HTMLElement {
           <div class="match-city">${esc(city)}</div>
           <div class="match-date">${formattedDate}</div>
           <div class="match-time">${formattedTime}</div>
-          <div class="match-field">${esc(field)}</div>
+          ${place}
         </div>
         <div class="team">
           <img src="${esc(a.away.logo)}" class="team-logo" alt="Logo uitteam">
