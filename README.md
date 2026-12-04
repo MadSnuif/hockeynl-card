@@ -30,16 +30,10 @@ entities:
 
 
 ![alt text](image-5.png)
-## New in 1.02 
-You can now change the card title with the added line title: in de card configuration. By setting title: '' (empty string) you can remove the title from the card.
-Example:
-```
-type: custom:hockeynl-card
-title: 'My Name'
-entities:
-   - sensor.gouda_heren_1
-   - sensor.gouda_dames_1
-```
+
+## New in 2.1
+- Indoor season (zaalhockey): instead of the field, the card shows the sports hall and street address (e.g. *Sportcentrum De Mammoet*, *Calslaan 101*). Detected automatically from the sensor (`competition_period: Zaal`). The hall is also shown for outdoor matches when no field is known yet.
+
 ## New in 2.0
 - **Visual editor**: pick the title and team sensors in the UI, no YAML needed anymore (YAML still works).
 - **Visibility tab**: because the card now has a visual editor, Home Assistant shows the *Visibility* tab, so you can show/hide the card based on conditions (e.g. only on match days, only for certain users, only on mobile).
@@ -48,6 +42,7 @@ entities:
 - New option `hide_title: true` to hide the title (`title: ''` still works too).
 - The card only redraws when one of its own sensors changes (no more flickering logos).
 - Requires Home Assistant 2024.11 or newer.
+
 Example with a visibility condition (only show the card when a match is planned):
 ```yaml
 type: custom:hockeynl-card
@@ -59,4 +54,15 @@ visibility:
     entity: sensor.gouda_heren_1
     state: "OK"
 ```
+## New in 1.02 
+You can now change the card title with the added line title: in de card configuration. By setting title: '' (empty string) you can remove the title from the card.
+Example:
+```
+type: custom:hockeynl-card
+title: 'My Name'
+entities:
+   - sensor.gouda_heren_1
+   - sensor.gouda_dames_1
+```
+
 Enjoy the card!
